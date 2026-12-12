@@ -1,0 +1,795 @@
+---
+title: "Análisis Cluster"
+author: "María Candelaria Belda Rodríguez y Aridian Cabrera Santana"
+date: "2025-04-07"
+output: github_document
+---
+EJERCICIO 1 
+
+El fichero cluster.txt contiene datos económicos para 24 paises  europeos. Se pide realizar un análisis
+cluster para clasificar a los países. Realizarlo por varios métodos
+
+```{r}
+
+library(MVA)
+library(mvtnorm)
+datos <- read.table("cluster.txt", header = TRUE, sep = "\t", dec = ".")
+head(datos)
+
+
+```
+Calculamos la matriz de distancias,usando la distancia Euclídea. Antes de eso tipificaremos:
+
+```{r}
+#Quitamos la columna de los nombres de los países
+
+datos_tip<-scale(datos[,-1])
+distancias<-dist(datos_tip, method = "euclidean")
+
+#Visualizamos las primer 5 filas y 5 columnas de la matriz.
+as.matrix(distancias)[1:5, 1:5]
+
+```
+Visualizamos la matriz de distancias:
+
+```{r}
+library(factoextra)
+fviz_dist(dist.obj = distancias)
+
+
+```
+Sobre esta matriz es sobre la que realizaremos el Análisis Cluster.
+
+```{r}
+clusterS<-hclust(distancias, method = "ward.D")
+clusterS
+```
+
+Estamos usando el método ward.D, se trata de un método aglomerativo que minimiza la varianza dentro de cada grupo.
+
+Representamos los grupos vía el dendograma, que es simplemente el árbol que representa como se van agrupando los países.
+
+```{r}
+plot(clusterS)
+```
+Ahora tenemos que decidir donde cortar para formar los grupos.
+
+```{r}
+plot(clusterS)
+abline(h = 9, col = "blue", lty = 2)  #línea de corte azul
+
+grupos <- cutree(clusterS, h = 9)
+
+
+table(grupos)  #Se han formado 3 clusters al cortar el dendograma a altura h=9
+
+data.frame(Pais =datos$pais, Cluster = grupos) #Vemos a que Cluster pertenece cada país
+
+```
+Otra forma de representar el dendograma: ´
+
+```{r}
+
+library(graphics)
+
+plot(as.dendrogram(clusterS), main = "Dendrograma con rectángulos de clústeres")
+
+rect.hclust(clusterS, k = 3, border = 3:5)
+grupos_lista <- rect.hclust(clusterS, k = 3, border = 3:5)
+
+#si lo guardamos en una lista nos devuelve los individuos de cada grupo
+grupos_lista
+
+```
+Otras formas de obtener estos denogramas con otras liberías.
+
+```{r}
+
+library(ggplot2)
+library(igraph)
+library("factoextra")
+
+fviz_dend(clusterS, 
+          cex = 1, 
+          type = "rectangle", 
+          k = 3,     #usamos 3 grupos como detectamos antes
+          ggtheme = theme_gray(), 
+          main = "Dendrograma con clústeres (k=3)")
+
+
+
+fviz_dend(clusterS, 
+          cex = 1, 
+          type = "circular", 
+          k = 3, 
+          ggtheme = theme_gray(), 
+          main = "Dendrograma circular con clústeres (k = 3)")
+
+fviz_dend(clusterS, 
+          cex = 1, 
+          type = "phylogenic", 
+          k = 3, 
+          ggtheme = theme_gray(), 
+          main = "Dendrograma filogenético con clústeres (k = 3)")
+
+
+
+```
+
+Tambien tenemos disponible otro paquete para realizar análisis cluster que usaremos a continuación: 
+
+```{r}
+
+library(cluster)
+cluster4 <- diana(datos_tip, stand = FALSE,metric = "euclidean" ) 
+print(cluster4)
+plot(cluster4)
+pltree(cluster4)
+
+```
+
+Se pueden usar los métodos gráficos del ggplot2
+```{r}
+
+fviz_dend(cluster4, cex = 0.6, k = 3)
+
+```
+
+Ahora creamos el modelo AGNES con nuestros datos
+
+```{r}
+
+cluster5<- agnes(x = datos_tip,stand = FALSE,metric = "euclidean", method = "ward")
+plot(cluster5)
+
+fviz_dend(cluster5, cex = 0.5,
+k = 3, # grupos
+palette = "jco" # Color
+)
+
+
+```
+
+Es útil hacer el gráfico de los grupos resultantes:
+
+```{r}
+
+fviz_cluster(list(data = datos_tip, cluster = grupos),
+             geom = "point",
+             main = "Visualización de Clústeres")
+```
+
+La función agnes también puede obtener el coeficiente de aglomeración, que mide la cantidad de estructura de agrupamiento encontrada (los valores más cercanos a 1 sugieren una estructura de
+agrupación fuerte).
+
+Vamos a probar los métodos "average", "single", "complete" y "ward" con agnes():
+
+```{r}
+
+m <- c("average", "single", "complete", "ward")
+names(m) <- m
+ac <- function(x) {
+  agnes(datos_tip, method = x)$ac
+}
+lapply(m, ac) #Aplicamos la función a cada método
+
+
+```
+El mejor método es el ward porque tiene un mayor coeficiente de aglomeración, esto indica que  genera una estructura de clústeres más fuerte y definida.
+
+### Comparación de dendogramas
+
+Una opción común para determinar si la solución es correcta es tomar varios métodos de análisis y comparar si las solución por diferentes métodos es la misma.
+
+Usaremos la libreria dendextend: 
+
+```{r}
+library(dendextend)
+
+
+cluster_average <- hclust(distancias, method = "average") 
+cluster_ward <- hclust(distancias, method = "ward.D") 
+plot(cluster_average, main = "Dendrograma - Método Average")
+plot(cluster_ward, main= "Dendrograma - Método ward")
+
+
+```
+
+Para poder comparar los dos métodos usamos un atanglegrama o diagrama de laberinto el cuál muestra las agrupaciones producidas por diferentes métodos. 
+
+```{r}
+library(dendextend)
+
+# creamos los 2 dendogramas
+dendograma1 <- as.dendrogram (cluster_average)
+dendograma2 <- as.dendrogram (cluster_ward)
+
+listadendogramas <- dendlist(dendograma1, dendograma2)
+dendlist(dendograma1, dendograma2) %>%
+untangle(method = "step1side") %>% 
+tanglegram()
+```
+
+La orden entanglement da una medida de como se relacionan estos dendogramas. 
+
+```{r}
+dendlist(dendograma1, dendograma2) %>%
+untangle(method = "step1side") %>%
+entanglement()
+
+```
+El entanglement mide cuánto se parecen dos dendrogramas, es un valor que va de 0 a 1 y cuánto más bajo, más parecidos son los resultados de los métodos
+
+Nos da un valor muy bajo, lo que significa que los métodos que hemos usado han  generado resultados bastante similares en cuanto a cómo agrupan a los países y hay pocas diferencias en la estructura de los dendrogramas.
+
+En otras ocasiones se toman muestras del conjunto de datos para ver si la solución es la misma:
+
+```{r}
+set.seed(123)
+muestra <- sample(1:20, 10) #muestra de tamaño 10
+medidas2 <- datos_tip[muestra,]
+distancias2 <- dist(medidas2, method = "euclidean")
+
+library(dendextend)
+
+clust_avg <- hclust(distancias2, method = "average")
+clust_ward <- hclust(distancias2, method = "ward.D")
+
+plot(clust_avg, main = "Dendrograma - Método Average (muestra de 10)")
+plot(clust_ward, main = "Dendrograma - Método Ward (muestra de 10)")
+
+#Comparamos 
+dendograma1<- as.dendrogram(clust_avg)
+dendograma2 <- as.dendrogram(clust_ward)
+
+dend_list <- dendlist(dendograma1, dendograma2)
+dendlist(dendograma1, dendograma2) %>%
+untangle(method = "step1side") %>% 
+tanglegram()
+
+
+```
+
+```{r}
+
+dendlist(dendograma1, dendograma2) %>%
+untangle(method = "step1side") %>%
+entanglement()
+
+```
+Tampoco da 0 pero un número muy cercano, así que nuevamente decimos que hay poca diferencia en cuanto a la agrupación de países de ambos métodos. 
+
+## Número optimo de cluster.
+
+Compararemos distintos métodos.
+
+```{r}
+
+library(clValid)
+
+comparar <- clValid(obj = datos_tip, nClust = 2:6 ,clMethods = c("hierarchical", "kmeans", "pam", "diana"),method = "average",validation = "stability")     
+
+
+summary(comparar)
+optimalScores(comparar)
+plot(comparar)
+
+```
+
+Esto nos sugiere que si elegimos clustering jerárquico el número óptimo de clústeres según este análisis sería k = 3.
+
+
+Ahora vamos a aplicar el criterio del gap, el cual tiene como finalidad encontrar la mayor diferencia o distancia entre los diferentes grupos de elementos que se van formando en el proceso de clusterización y que se representan normalmente en un dendrograma. 
+Se computan las distancias de cada uno de los enlaces que forman el dendrograma y se observa cuál es la mayor de ellas.
+
+```{r}
+
+p1 <- fviz_nbclust(datos_tip, FUN = hcut, method = "wss", k.max = 5) +
+  ggtitle("Elbow")
+
+p2 <- fviz_nbclust(datos_tip, FUN = hcut, method = "silhouette", k.max = 5) +
+  ggtitle("Silhouette")
+
+p3 <- fviz_nbclust(datos_tip, FUN = hcut, method = "gap_stat", k.max = 5) +
+  ggtitle("Gap")
+
+p1
+p2
+p3
+
+
+```
+
+
+Índice de Dunn es el cociente entre la mínima distancia intergrupos y la máxima distancia intragrupos. A mayor índice, mayor calidad de clusterización.
+
+```{r}
+library(clValid)
+grp2 <- cutree(clusterS, k = 2)
+grp3 <- cutree(clusterS, k = 3)
+grp4 <- cutree(clusterS, k = 4)
+grp5 <- cutree(clusterS, k = 5)
+
+
+#Calculamos el índice de Dunn
+d2 <- dunn(distancias, grp2)
+d3 <- dunn(distancias, grp3)
+d4 <- dunn(distancias, grp4)
+d5 <- dunn(distancias, grp5)
+
+#Comparamos los resultados
+medidasdunn <- cbind(d2, d3, d4, d5)
+medidasdunn
+
+
+
+```
+
+Cuánto más alto sea el índice mejor, tanto k = 4 como k = 5 dan el mismo valor máximo, elegiremos k=4 por ser más simple y más fácil de interpretar y representar.
+
+### Idoneidad del modelo
+
+Otra opción para determinar que método de análisis cluster es optimo es la correlación entre la matriz de distancias inicial y la matriz cofenética.
+Esta correlación se denomina coeficiente cofenético y se
+calcula de la forma:
+
+```{r}
+coecof<- cophenetic(clusterS)
+cor(distancias, coecof)
+```
+Cuánto mayor sea este coeficiente mejor será el análisis.
+Si queremos comparar diferentes métodos podemos hacer: 
+
+```{r}
+dend1 <- hclust(distancias, method = "complete")
+dend2 <- hclust(distancias, method = "single")
+dend3 <- hclust(distancias, method = "average")
+dend4 <- hclust(distancias, method = "centroid")
+dend5 <- hclust(distancias, method = "ward.D2")
+plot(dend1)
+
+```
+
+```{r}
+plot(dend2)
+```
+```{r}
+plot(dend3)
+```
+```{r}
+plot(dend4)
+```
+
+```{r}
+plot(dend5)
+```
+
+Comparamos los coeficintes cofenéticos para distintos métodos de clustering jerárquico.
+
+
+```{r}
+
+
+coecof<- cophenetic(clusterS)
+coecof1<- cophenetic(dend1)
+coecof2<- cophenetic(dend2)
+coecof3<- cophenetic(dend3)
+coecof4<- cophenetic(dend4)
+coecof5<- cophenetic(dend5)
+list(c("wardD2",cor(distancias, coecof)),
+c("complete",cor(distancias, coecof1)),
+c("single",cor(distancias, coecof2)),
+c("average",cor(distancias, coecof3)),
+c("centroid",cor(distancias, coecof4)),
+c("ward.D2",cor(distancias, coecof5)))
+
+```
+Centroid es el método que nos da un valor más alto $(0.8433)$, por tanto es el mejor método.
+
+Usamos este método para construir el dendograma final y haremos el corte en el número óptimo de clusters que decidimos antes con el índice de Dunn.
+
+
+```{r}
+plot(dend4)
+
+```
+
+```{r}
+fviz_dend(dend4, cex = 1, type = "rectangle",ggtheme = theme_gray(),k=4,main= "Dendrograma (método centroid, k = 4)")
+
+```
+
+```{r}
+fviz_dend(dend4, cex = 1, type = c("circular"),ggtheme = theme_gray(),k=4)
+
+```
+
+Si calculamos las correlaciones entre estas salidas podemos ver el grado de similitud entre las posibles soluciones.
+
+```{r}
+
+d <- as.dendrogram(hclust(distancias, method = "ward.D2") )
+d1 <- as.dendrogram(hclust(distancias,method = "complete") )
+d2 <- as.dendrogram(hclust(distancias,method = "single") )
+d3 <- as.dendrogram(hclust(distancias,method = "average") )
+d4 <- as.dendrogram(hclust(distancias,method = "centroid"))
+d5 <- as.dendrogram(hclust(distancias,method = "ward.D"))
+dend_list <- dendlist("ward.d"=d, "Complete" = d1, "Single" = d2, "Average" = d3, "Centroid" = d4, "ward.D"=d5)
+correlaciones <- cor.dendlist(dend_list)
+round(correlaciones, 2)
+
+```
+
+Cada celda representa la correlación entre dos dendrogramas. Cuanto más cerca de 1, más parecidos son.
+Observamos que los métodos Average, Single y Centroid son los más similares entre sí. 
+
+Ahora vamos a visualizar la matriz de correlaciones entre dendogramas generada. 
+
+```{r}
+library(corrplot)
+corrplot(correlaciones, "pie", "lower")
+```
+
+Cuánto más relleno y más oscuro es el círculo, más alta es la correlación (más parecidos son los dendogramas)
+
+
+## Mapas de calor
+
+Finalmente una última opción son los mapas de calor donde se marca el análisis cluster y como se van uniendo los individuos:
+
+```{r}
+heatmap(scale(datos_tip), scale = "row")
+
+```
+
+
+
+EJERCICIO 2
+
+El fichero cluster2.txt contiene los datos de la encuesta de presupuesto familiares para 51 provincias Españolas (Ceuta y Melilla están juntas). Se pide realizar un análisis cluster para clasificar a las provincias. Realizarlo por varios métodos
+
+
+### Análisis Cluster
+
+```{r}
+library(MVA)
+library(mvtnorm)
+datos<-read.table("cluster2.txt", head=T)
+```
+
+En primer lugar calculamos la matriz de distancias. 
+
+```{r}
+distancias<-dist(scale(datos[,-1]), method="euclidean")
+distancias
+
+```
+```{r}
+as.matrix(distancias)[1:5,1:5]
+```
+
+```{r}
+library(factoextra)
+fviz_dist(dist.obj=distancias)
+```
+Una vez tenemos la matriz de distancias, sobre ella es sobre la que se realiza el Análisis Cluster. 
+
+Para el análisis cluster usaremos la función hclust, donde el primer argumento será la matriz y el método usado en este caso será ward.D. 
+
+```{r}
+clusterS<-hclust(distancias, method="ward.D")
+clusterS
+```
+La solución de este análisis cluster es vía el dendograma que es la representación gráfica de los grupos. 
+
+Vamos a cortar a una distancia de h=5, ya que no importa cuál elijamos. 
+
+```{r}
+plot(clusterS)
+abline(h=6, col="red")
+```
+
+La línea de corte es orientativa y la debe determinar el investigador,por ejemplo si la pusiéramos en ese punto (h=6) nos resultarían los siguientes grupos(de izquierda a derecha):
+
+Cluster1: formado por los individuos 46,31,44.
+Cluster2: formado por los individuos 33,13,14,47,48,49,1,18,32,12,34.
+Cluster3: formado por los individuos 36,22,28,42,10,25,51,38,6,21.
+Cluster4: formado por los individuos 20,29,26,27,4,39,9,17,30,3,11. 
+Cluster5: formado por los individuos 19,8,45,15,35,7,50,24,37.
+Cluster 6: formado por los individuos 5,16,41,43,2,23,40.
+
+Para saber a que grupo pertenece cada individuo podemos: 
+```{r}
+grp<-cutree(clusterS, k=6)
+table(grp) 
+```
+
+Si por ejemplo quisieramos hacerlo en tres cluster: 
+```{r}
+C2<-cutree(clusterS, k=3, h=NULL)
+```
+o por ejemplo a una distancia concreta: 
+```{r}
+C3<-cutree(clusterS, k=NULL, h=8)
+C3
+```
+
+Otra forma de representar este dendograma es: 
+
+```{r}
+library(graphics)
+plot(as.dendrogram(clusterS))
+rect.hclust(clusterS, k=6, border=1:6)
+grupos<-rect.hclust(clusterS, k=6, border=1:6)
+grupos
+```
+
+Comprobamos que lo escrito anteriormente coincide con estos grupos y efectivamente, lo habíamos descrito correctamente. 
+
+Existen diferentes formas de obtener estos dendogramas cargando las librerias ggplot2, igraph, factorextra. 
+
+```{r}
+library(ggplot2)
+library(igraph)
+library(factoextra)
+
+fviz_dend(clusterS, cex=1, type=c("rectangle"), ggtheme=theme_gray(), k=6)
+
+fviz_dend(clusterS, cex = 1, type = c("circular"),ggtheme = theme_gray(),k=6)
+
+fviz_dend(clusterS, cex = 1, type = c("phylogenic"),ggtheme = theme_gray(),k=6)
+
+```
+
+Existe otro paquete para realizar análisis cluster que es el paquete cluster y dentro de este las ordenes diana y agnes. 
+
+```{r}
+library(cluster)
+cluster4<-diana(datos, stand=T, metric="euclidean")
+print(cluster4)
+```
+
+
+```{r}
+plot(cluster4)
+```
+
+```{r}
+pltree(cluster4)
+```
+
+Se pueden usar los métodos gráficos del ggplot2.
+
+```{r}
+fviz_dend(cluster4, cex=0.6, k=6)
+```
+
+
+```{r}
+cluster5 <- agnes(x = datos,stand = TRUE, metric = "euclidean", method = "ward"  )
+plot(cluster5)
+```
+
+Podemos diferenciar en este caso 5 grupos. 
+
+```{r}
+fviz_dend(cluster5,cex= 0.5, k= 5, palette="jco")
+```
+
+Es útil hacer el gráfico de los grupos resultantes: 
+
+```{r}
+fviz_cluster(list(data=datos[,-1], cluster=grp))
+```
+
+La función agnes también puede obtener el coeficiente de aglomeración, que mide la cantidad de estructura de agrupamiento encontrada (los valores más cercanos a 1 sugieren una estructura de agrupación fuerte).
+
+```{r}
+m <-c("average","single", "complete","ward") 
+names(m)<-c("average","single", "complete","ward") 
+ac <-function(x){ 
+  agnes(datos, method= x)$ac 
+  } 
+lapply(m,ac)
+```
+
+Por lo tanto el mejor método que deberíamos usar es el método de Ward. 
+
+Una opción para determinar si la solución es correcta es tomar varios métodos de análisis y comparar si las solución por diferentes métodos es la misma. 
+
+Vamos a usar la libreria dendextend. 
+
+```{r}
+library(dendextend)
+clusteraverage<-hclust(distancias, method ="average")#clustervecinomáspróximo 
+clusterward.D <-hclust(distancias, method ="ward")#clustermetododewardD2 
+plot(clusteraverage)
+plot(clusterward.D)
+```
+
+```{r}
+#creamoslos2dendogramas 
+dendograma1<-as.dendrogram(clusteraverage)
+dendograma2<-as.dendrogram(clusterward.D) 
+#listacon los dos dendogramas 
+listadendogramas <-dendlist(dendograma1,dendograma2) 
+dendlist(dendograma1,dendograma2) %>% 
+  untangle(method= "step1side") %>% # 
+  tanglegram()
+```
+En el caso de que lo siguiente nos de 1 serían exactamente iguales, que en este caso ya vimos que no viendo el gráfico. 
+
+```{r}
+dendlist(dendograma1,dendograma2) %>% untangle(method= "step1side") %>% entanglement()
+```
+### Número optimo de cluster. 
+
+Para determinar el número óptimo de cluster existen varios procedimientos además del sentido común y el conocimiento que se tenga del estudio. 
+
+-El dendograma: representación distintas etapas, y distancia a la que se producen las agrupaciones de los clústeres. 
+
+```{r}
+
+library(clValid) 
+comparar <- clValid(datos[,-1], nClust = 2:6, clMethods = c("hierarchical","kmeans","pam", "diana"), method = "average", validation = "stability") 
+summary(comparar)
+optimalScores(comparar)
+
+```
+
+Por estos métodos podríamos decidir distintos grupos de clústeres.
+
+Luego podemos representar el gráfico de sedimentación, que relaciona la variabilidad entre clústeres con el número de clústeres. Pues bien, el número óptimo de conglomerados es el correspondiente al codo o comienzo del área de sedimentación del gráfico.
+
+```{r}
+plot(comparar)
+```
+
+Índices para determinarlo: otro forma de hacerlo es con la library NbClyster con nbos proporciona el numero óptimo de cluster. 
+
+```{r}
+
+library(NbClust)
+NC<-NbClust(scale(datos[,-1]),distance="euclidean",min.nc=2,max.nc=6, method="average",index="alllong")
+```
+
+Acorde a la mayoría, el mejor número de cluster es 2. 
+
+```{r}
+NC$All.index
+```
+
+```{r}
+NC$Best.nc
+```
+
+```{r}
+NC$Best.partition
+```
+
+El criterio del gap, similar al método del codo, tiene como finalidad encontrar la mayor diferencia o distancia entre los diferentes grupos de elementos que se van formando en el proceso de clusterización y que se representan normalmente en un dendrograma. 
+El máximo del gráfico de diferencias vs. el numero de clusteres indica el numero optimo de clusteres.  
+
+
+```{r}
+library("factoextra")
+p1 <- fviz_nbclust(datos[,-1], FUN = hcut , method = "wss", k.max = 5) + ggtitle("Elbow") 
+
+p2 <- fviz_nbclust(datos[,-1], FUN = hcut, method = "silhouette", k.max = 3) + ggtitle("Silhouette") 
+
+p3 <- fviz_nbclust(datos[,-1], FUN =hcut, method = "gap_stat", k.max = 5) + ggtitle("Gap") 
+p1
+```
+
+```{r}
+p2
+```
+
+```{r}
+p3
+```
+
+Otro método es el índice de dunn que es el cociente entre la mínima distancia intergrupos y la máxima distancia intragrupos. A mayor índice, mayor calidad de clusterización. 
+
+```{r}
+grp2 <-cutree(clusterS,k= 2) 
+grp3 <-cutree(clusterS,k= 3) 
+grp4 <-cutree(clusterS,k= 4) 
+grp5 <-cutree(clusterS,k= 5) 
+gr6<-cutree(clusterS,k=6)
+d2<-dunn(distancias,grp2) 
+d3<-dunn(distancias,grp3) 
+d4<-dunn(distancias,grp4) 
+d5<-dunn(distancias,grp5) 
+d6<-dunn(distancias, gr6)
+
+medidasdum<-cbind(d2,d3,d4,d5,d6) 
+medidasdum
+```
+
+En este caso eligiríamos 5 grupos. 
+
+### Idoneidad del modelo 
+
+```{r}
+coecof<-cophenetic(clusterS)
+cor(distancias, coecof)
+```
+
+Cuanto mayor sea este coeficiente mejor será el análisis. 
+Por ejemplo si queremos comparar diferentes métodos podemos hacer: 
+
+```{r}
+dend1 <-hclust(distancias, method= "complete") 
+dend2 <-hclust(distancias, method= "single") 
+dend3 <-hclust(distancias, method= "average") 
+dend4 <-hclust(distancias, method= "centroid") 
+dend5 <-hclust(distancias, method= "ward.D2") 
+plot(dend1)
+```
+
+```{r}
+plot(dend2)
+```
+
+```{r}
+plot(dend3)
+```
+
+```{r}
+plot(dend4)
+```
+
+```{r}
+plot(dend5)
+```
+
+```{r}
+coecof<-cophenetic(clusterS)
+coecof1<-cophenetic(dend1)
+coecof2<-cophenetic(dend2)
+coecof3<-cophenetic(dend3)
+coecof4<-cophenetic(dend4)
+coecof5<-cophenetic(dend5)
+list(c("wardD2",cor(distancias,coecof)), c("complete",cor(distancias,coecof1)), c("single",cor(distancias,coecof2)), c("average",cor(distancias,coecof3)), c("centroid",cor(distancias,coecof4)), c("ward.D2",cor(distancias,coecof5)))
+```
+
+El más alto es el del centroid. 
+
+
+```{r}
+plot(dend4)
+```
+```{r}
+fviz_dend(dend4,cex= 1,type= c("rectangle"),ggtheme= theme_gray(),k=4)
+```
+
+```{r}
+fviz_dend(dend4,cex= 1,type= c("circular"),ggtheme= theme_gray(),k=4)
+
+```
+
+Si calculamos las correlaciones entre estas salidas podemos ver el grado de similitud entre las posibles soluciones. 
+```{r}
+d <- as.dendrogram(hclust(distancias, method = "ward.D2") ) 
+d1 <- as.dendrogram(hclust(distancias,method = "complete") ) 
+d2 <- as.dendrogram(hclust(distancias,method = "single") ) 
+d3 <- as.dendrogram(hclust(distancias,method = "average") ) 
+d4 <- as.dendrogram(hclust(distancias,method = "centroid")) 
+d5 <- as.dendrogram(hclust(distancias,method = "ward.D")) 
+dend_list <- dendlist("ward.d"=d, "Complete" = d1, "Single" = d2, "Average" = d3, "Centroid" = d4, "ward.D"=d5) 
+correlaciones <- cor.dendlist(dend_list) 
+round(correlaciones, 2)
+```
+
+```{r}
+library(corrplot)
+corrplot(correlaciones, "pie", "lower")
+```
+
+### Mapas de calor
+
+```{r}
+heatmap(scale(datos[,-1]),scale ="row")
+```
+

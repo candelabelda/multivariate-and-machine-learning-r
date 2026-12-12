@@ -1,0 +1,140 @@
+---
+title: "Untitled"
+author: "María Candelaria Belda Rodríguez"
+date: "2025-04-25"
+output: github_document
+---
+
+
+```{r}
+datos<-read.table("ordenadores.txt", row.names=1,head=T)
+head(datos)
+```
+
+En primer lugar debemos tipificar los datos: 
+
+```{r}
+datos1<-scale(datos)
+```
+
+Para realizar el análisis de k-medias usaremos la función kmeans del paquete stas. 
+
+El algortimo de k-meidas requiere determinar a priori el número de cluster a estimar. Muchas veces no se conoce este número y se realizan agrupaciones de k-medias usando diferentes valores de k. 
+
+En este caso usaremos el paquete fviz_nbclust() para estimar el número óptimo, en función del punto del codo del valor de wws(suma total del cuadrado de la variación dentro del cluster)
+
+```{r}
+library(factoextra)
+fviz_nbclust(datos1,kmeans,method="wss") + geom_vline(xintercept=4,linetype=2)
+```
+
+El gráfico representa la varianza dentro de los grupos. Disminuye a medida que k aumenta, pero se puede ver una curva (o "codo") para k = 4.
+Esta curva indica que los grupos adicionales más allá del cuarto tienen poco valor ya que varía muy poco. En la siguiente sección, clasificaremos las observaciones en 4 clusters. 
+
+Otra forma de seleccionar el número de cluster es determinar el valor wws. Estos valores podemos calcularlos de la forma: 
+
+
+```{r}
+n <- dim(datos1)[1] 
+k.min <- 2 
+k.max <- 20 
+wss <- numeric () 
+set.seed(123) 
+wss [1] <- (n- 1)*sum(apply(datos1, 2, var)) 
+for(k in k.min:k.max){ 
+  wss[k] <- kmeans(datos1, centers = k)$tot.withinss
+} 
+wss
+```
+
+
+```{r}
+plot (1:k.max , wss , xlab = expression(italic(k)), ylab = expression(italic(W)), type = "b", lwd = 2)
+```
+
+```{r}
+diff(wss)
+```
+
+```{r}
+R2 <- 1- wss/wss [1] 
+plot (1:k.max , R2 , xlab = expression(italic(k)), ylab = expression(italic(R^2)), type = "b", lwd = 2)
+```
+
+Por este método podríamos elegir k=4 o bien k=5, por lo que en principio nos quedaremos con k=4. 
+
+Como el algorItmo de k-medias comienza con kcentroides(en este caso 4) se suele usar la función  set.seed() para establecer la semilla para el generador de números aleatorios y poder tener siempre  exactamente los mismos resultados:
+
+
+```{r}
+set.seed(123)
+kmedias<-kmeans(datos1,4, nstart= 25)
+kmedias
+```
+
+con la función fviz_cluster() podemos ver de forma fácil los cluster resultantes:
+
+
+```{r}
+fviz_cluster(kmedias, data=datos1, repel = TRUE, ggtheme = theme_classic())
+```
+
+```{r}
+fviz_cluster(kmedias, data=datos, repel = TRUE, ellipse.type = "euclid",ggtheme = theme_classic())
+```
+
+Si calculamos los centroides de cada uno de los grupos tenemos:
+
+```{r}
+round(kmedias$centers,2)
+```
+
+evidentemente estos datos están tipificados, para obtener los verdaderos valores, tendremos: 
+
+```{r}
+round(aggregate(. ~ kmedias$cluster,data= datos, FUN= mean)[,-1], 2)
+```
+
+```{r}
+for (j in 1: ncol(datos1)) { 
+  boxplot(datos[, j] ~ kmedias$cluster ,xlab = "Cluster", ylab = "", col = colors ()[c(110, 121, 130)],main = names(datos)[j]) 
+  }
+```
+
+Usando el mismo fichero vamos a realizar el método PAM, usaremos el paquete cluster. 
+En primer paso determinaremos el número óptimo de cluster en este método usando el método de la silueta promedio que determina la calidad de cada grupo, siendo el número óptimo de cluster el que maximiza la silueta promedio. 
+
+```{r}
+library(cluster)
+library(factoextra) 
+fviz_nbclust(datos1, pam,method="silhouette")+theme_classic()
+
+```
+
+por lo que determinaremos que el número de cluster optimo es k=8.
+
+
+```{r}
+pam.res<-pam(datos1,8)
+pam.res
+```
+
+los medioides de cada grupo serán: 
+
+```{r}
+pam.res$medoids
+```
+
+```{r}
+pam.res$clusinfo
+```
+
+
+```{r}
+clusplot(pam.res)
+```
+
+```{r}
+fviz_cluster(pam.res, palette=c("red", "blue", "pink", "orange", "yellow", "green", "purple", "#00AFBB"), ellipse.type = "t",  repel = TRUE,  ggtheme = theme_classic() )
+```
+
