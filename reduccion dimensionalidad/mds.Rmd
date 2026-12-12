@@ -1,0 +1,167 @@
+---
+title: "Práctica 4"
+author: "María Candelaria Belda Rodríguez"
+date: "2025-10-19"
+output: github_document
+---
+
+### Práctica 4: Escalamiento Multidimensional (MDS)
+
+## Ejercicio 1 
+
+1.1. Interpreta los resultados obtenidos 
+
+```{r}
+library(cluster.datasets)
+data("airline.distances.1966")
+rownames(airline.distances.1966) <- airline.distances.1966$code
+airline.distances.1966$code <- NULL 
+#Grafica un mapa de calor de las distancias
+heatmap(as.matrix(airline.distances.1966),symm = TRUE)
+```
+
+Con este mapa interpretamos la correlación entre las distintas ciudades. 
+Por ejemplo podemos interpretar que las ciudades SY y ME forman un grupo con alta correlación, ya que forman colores claros, mientras que igual SY y ME con AZ, forman un grupo con correlación baja. Cuanto más claro el color, más positiva y fuerte es la relación entre las variables dentro de ese grupo. 
+
+```{r}
+library("ProcMod")
+is_euclid(as.dist(airline.distances.1966))
+```
+
+```{r}
+mds<-cmdscale(airline.distances.1966, k=2, eig=TRUE)
+mds
+```
+
+Esta función nos devuelve las coordenadas de cada ciudad para representar las diferencias. Además eig nos devuelve los valores propios que representa la cantidad de varianza (información) que cada dimensión explica del espacio original de distancias. Mientras que el GOF viene determinado por hacer los siguientes cálculos: 
+
+```{r}
+sum(mds$eig[1:2])/sum(abs(mds$eig))
+sum(mds$eig[1:2])/sum(abs(mds$eig))
+```
+
+Si hicieramos el plot de esta orden, deberíamos comprobar que se cumple lo que comentamos antes. 
+
+```{r}
+plot(mds$points,type = "n")
+text(mds$points, rownames(airline.distances.1966))
+```
+
+Y efectivamente comprobamos que SY y ME están cerca, mientras que ambas con la ciudad AZ se encuentra bastante lejos. 
+
+Podemos representar todo lo anterior en tres dimensiones, que es una interpretación similar. 
+
+```{r, fig.width=5, fig.height=5}
+library(rgl)
+
+mds3D <- cmdscale(airline.distances.1966, k=3, eig=TRUE)
+
+# Abrimos ventana temporal de tamaño moderado
+open3d(windowRect = c(100, 100, 600, 600))  # tamaño más pequeño
+plot3d(mds3D$points)
+text3d(mds3D$points[,1], mds3D$points[,2], mds3D$points[,3],
+       rownames(airline.distances.1966), cex=0.7)  # reducimos tamaño del texto
+
+# Guardamos snapshot con tamaño controlado
+rgl.snapshot("MDS3D.png")
+close3d()
+
+# Incluimos en PDF con tamaño relativo
+knitr::include_graphics("MDS3D.png", dpi = 72)
+
+```
+
+1.2. ¿Hasta cuantas variables nuevas “k” podríamos tener? ¿Por qué?
+
+El máximo de dimensiones en MDS es n-1 porque con n objetos basta con n-1 coordenadas independientes para representar exactamente todas las distancias entre ellos. La n-ésima dimensión no aporta información nueva: todas las distancias ya están definidas por las n-1 dimensiones anteriores.
+
+1.3. ¿Por qué sabemos que no tenemos una distancia euclídea a la vista de los resultados obtenidos? 
+
+Si fuera distancia euclídea real de los datos originales, las posiciones en el gráfico deberían cumplir exactamente todas las distancias originales.
+
+1.4. ¿Por qué no se ha utilizado un biplot para graficar los resultados?
+
+No se ha usado un biplot porque MDS no conoce las variables originales; solo tiene la matriz de distancias entre objetos, así que solo podemos graficar los puntos resultantes.
+
+1.5. ¿Por qué no se ha utilizado un scree plot para graficar los resultados?
+
+No se ha usado un scree plot porque MDS no mide varianza explicada de variables originales.
+
+1.6. ¿Qué significado tiene el GOF? Compara el GOF de la ejecución con k=2 con la de k=3.
+
+Mide qué tan bien la configuración en el espacio reducido reproduce las distancias originales. Por tanto cuánto más grande sea la k, el GOF será mucho mayor. En este caso comprobamos que el de k=3 es mayor que el de k=2. 
+
+1.7. ¿Podríamos haber aplicado PCA con estos datos? ¿Por qué?
+
+El PCA es una técnica de reducción de dimensionalidad que busca identificar las direcciones principales de variabilidad en los datos. Sin embargo, para aplicar PCA de manera efectiva, se requiere que los datos sean variables numéricas que representen características observacionales. En el caso de airline.distances.1966, los datos representan distancias entre ciudades, no características observacionales directas de las ciudades. 
+Por tanto concluimos que aunque es posible aplicar PCA al conjunto de datos airline.distances.1966, no es la técnica más adecuada debido a la naturaleza de los datos.
+
+## Ejercicio 2
+
+2.1. Realiza el análisis de datos con la base de datos “mutation.distances.1967” del paquete {cluster.datasets}.
+Esta base de datos contiene el número de variaciones genéticas entre diferentes especies. La distancia se define
+por el número de posiciones en la molécula de proteína ccytochrome-c donde las dos especies tienen diferentes
+aminoácidos.
+
+```{r}
+library(cluster.datasets)
+data("mutation.distances.1967")
+rownames(mutation.distances.1967) <- mutation.distances.1967$code
+mutation.distances.1967$code <- NULL
+mutation.distances.1967 <- mutation.distances.1967[, -which(names(mutation.distances.1967) == "species")]
+#Grafica un mapa de calor de las distancias
+heatmap(as.matrix(mutation.distances.1967),symm = TRUE)
+```
+
+Con este mapa interpretamos la correlación entre las distintas ciudades. 
+Por ejemplo podemos interpretar que desde el s.8 al s.13 forman un grupo con una correlación alta ya que está coloreado de tonos claros. Mientras que por ejemplo s.18, s.19, s.20 forman un grupo con correlación menor entre ellos. 
+Cuanto más claro el color, más positiva y fuerte es la relación entre las variables dentro de ese grupo. 
+
+```{r}
+library("ProcMod")
+is_euclid(as.dist(mutation.distances.1967))
+```
+
+```{r}
+mds<-cmdscale(mutation.distances.1967, k=2, eig=TRUE)
+mds
+```
+
+Esta función nos devuelve las coordenadas de cada ciudad para representar las diferencias. Además eig nos devuelve los valores propios que representa la cantidad de varianza (información) que cada dimensión explica del espacio original de distancias. Mientras que el GOF viene determinado por hacer los siguientes cálculos: 
+
+```{r}
+sum(mds$eig[1:2])/sum(abs(mds$eig))
+sum(mds$eig[1:2])/sum(abs(mds$eig))
+```
+
+Si hicieramos el plot de esta orden, deberíamos comprobar que se cumple lo que comentamos antes. 
+
+```{r}
+plot(mds$points,type = "n")
+text(mds$points, rownames(mutation.distances.1967))
+```
+
+Y efectivamente comprobamos que el grupo de 18, 19 y 20 se encuentran más cercanos entr ellos pero más alejados del resto. 
+
+Podemos representar todo lo anterior en tres dimensiones, que es una interpretación similar. 
+
+```{r, fig.width=5, fig.height=5}
+
+library(rgl)
+
+mds3D <- cmdscale(mutation.distances.1967, k=3, eig=TRUE)
+
+# Abrimos ventana temporal de tamaño moderado
+open3d(windowRect = c(100, 100, 600, 600))  # tamaño más pequeño
+plot3d(mds3D$points)
+text3d(mds3D$points[,1], mds3D$points[,2], mds3D$points[,3],
+       rownames(mutation.distances.1967), cex=0.7)  # reducimos tamaño del texto
+
+# Guardamos snapshot con tamaño controlado
+rgl.snapshot("MDS3D.png")
+close3d()
+
+# Incluimos en PDF con tamaño relativo
+knitr::include_graphics("MDS3D.png", dpi = 72)
+
+```

@@ -1,0 +1,114 @@
+---
+title: "Práctica 11 Belda Rodríguez"
+author: "María Candelaria Belda Rodríguez"
+date: "2025-12-10"
+output: github_document
+---
+
+## Práctica 11 
+
+```{r}
+depresion<-read.csv("depresion.csv", row.names=1)
+head(depresion)
+dep.cor=cor(depresion)[c(28,31,1,2,4,6),c(28,31,1,2,4,6)]
+library(corrplot)
+corrplot(dep.cor, method = "number")
+r11 <- dep.cor[1:2, 1:2]
+r11
+r22 <- dep.cor[-(1:2), -(1:2)]
+r22
+r12 <- dep.cor[1:2, -(1:2)]
+r12
+r21 <- dep.cor[-(1:2), 1:2]
+r21
+(E1 <- solve(r11) %*% r12 %*% solve(r22) %*%r21)
+(E2 <- solve(r22) %*% r21 %*% solve(r11) %*%r12)
+(e1 <- eigen(E1))
+(e2 <- eigen(E2))
+```
+
+### Ejercicio 1 ¿Qué significado tienen las matrices r11, r22, r12 y r21?
+
+Cada matriz representa las correlaciones de las variables correspondientes; es decir, la primera matriz r11 representa las correlaciones entre las variables CESD y Salud PRI (conjunto 1). Por otro lado la matriz r22, representa las correlaciones entre las variables Sexo, Edad, Educación e Ingresos (conjunto 2). Por último las matrices r12 y r21 es la misma matriz traspuesta, ya que representa las correlaciones entre las variables del primer conjunto y las del segundo. 
+
+### ¿Qué significado tienen los vectores propios (eigenvectors)?
+
+Corresponden a los coeficientes que se aplican a las variables de los distintos conjuntos en las seis funciones lineales. Es decir; 
+
+$u1=0.44x_1-0.89x_2$
+$u2=-0.95x_1-0.29x_2$
+$u3=0.023x_3+0.90x_4-0.45x_5+0.089x_6$
+$u4=-0.42x_3+0.485x_4+0.475x_5+0.603x_6$
+$u5=-0.047x_3-0.24x_4-0.713x_5+0.65x_6$
+$u6=-0.67x_3-0.28x_4-0.65x_5+0.18x_6$
+
+### ¿Cuáles son los valores de las Correlaciones Canónicas?
+
+Como tenemos dos valores negativos muy cercanos a cero y es prácticamente nula vemos como al hacer la raíz cuadrada de los valores propios, esas dos serían 0; por lo que finalmente tendremos dos valores de las correlaciones canónicas. 
+
+```{r}
+sqrt(e1$values[1:2])
+sqrt(e2$values[1:2])
+```
+
+El valor de la primera es  0.39 y el valor de la segunda corresponde a 0.26. 
+
+### Ejercicio 2 Repite los calculos utilizando la función cancor() y la función cca() del paquete yacca. ¿Se obtienen los mismos resultados?
+
+```{r}
+cancor(depresion[,c(28,31)], depresion[,c(1,2,4,6)])
+```
+
+```{r}
+library(yacca)
+hs_cca<-cca(depresion[,c(28,31)], depresion[,c(1,2,4,6)])
+F.test.cca(hs_cca)
+```
+
+Obtenemos las mismas correlaciones canónicas con las distintas formas; es decir 0.39 para la primera y 0.26 para la segunda. 
+
+### Ejercicio 3
+
+Realiza de nuevo el análisis con la función eigen() utilizando ahora más variables, en concreto:
+
+Para el grupo de Salud Percibida las variables 28:36 (CESD, Casos, Bebedor, Salud, Médico, Tratamiento,
+Encamado, Enfermedad, Crónica)
+
+Para el grupo de Información Personal las variables 1:7 (Sexo, Edad, Estado_civil, Educación, Empleo,Ingresos, Religión)
+
+¿Cuántas Correlaciones Canónicas hay ahora? ¿Por qué?
+
+```{r}
+dep.cor=cor(depresion)[c(28:36, 1:7),c(28:36,1:7)]
+library(corrplot)
+corrplot(dep.cor, method = "number")
+r11 <- dep.cor[1:9, 1:9]
+r11
+r22 <- dep.cor[-(1:9), -(1:9)]
+r22
+r12 <- dep.cor[1:9, -(1:9)]
+r12
+r21 <- dep.cor[-(1:9), 1:9]
+r21
+(E1 <- solve(r11) %*% r12 %*% solve(r22) %*%r21)
+(E2 <- solve(r22) %*% r21 %*% solve(r11) %*%r12)
+(e1 <- eigen(E1))
+(e2 <- eigen(E2))
+
+sqrt(e1$values[1:7])
+sqrt(e2$values[1:9])
+```
+
+Vemos como ahora tenemos 7 correlaciones canónicas; ocurre lo mismo que antes, dos valores son prácticamente nulos por lo que al hacer su raiz el valor sería cero y no la contariamos como correlación canónica. 
+
+### Ejercicio 4 Repite los cálculos del ejercicio 3, pero utilizando el paquete {yacca} y realiza el contraste de hipótesis asociado. ¿Cuántas de las correlaciones canónicas son estadísticamente significativas?
+
+```{r}
+library(yacca)
+hs_cca<-cca(depresion[,c(28:36)], depresion[,c(1:7)])
+F.test.cca(hs_cca)
+```
+
+A un nivel de significación del 5%, vemos como las 4 primeras correlaciones son estadísticamente significativas ya que su pvalor es menor que 0.05. 
+
+

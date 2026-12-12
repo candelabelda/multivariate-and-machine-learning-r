@@ -1,0 +1,699 @@
+---
+title: "Analisis Factorial"
+author: "María Candelaria Belda Rodríguez y Aridian Cabrera Santana"
+date: "2025-03-25"
+output: github_document
+---
+
+
+
+PRIMER EJERCICIO
+
+El fichero iq.xls contiene los datos para 152 participantes de una 4 test habilidad verbal y otros 4 de capacidad
+no verbal.
+Se pide realizar un Análisis Factorial sobre esas variables.
+
+```{r}
+library(readxl)
+datos<-read_excel("ej1.xls")
+head(datos)
+summary(datos)
+```
+
+Antes de todo, contrastáremos la correlación, normalidad y linealidad.
+En primer lugar contrastaremos la normalidad tanto de forma univariante como multivariante.
+
+```{r}
+
+library(mvnormtest)
+library(nortest)
+library(MVN)
+lapply(datos,lillie.test)
+
+
+```
+Las variables que tienen un pvalor mayor que 0.05 y que por tanto pueden ser normales son designs1, similar1, matrix2 y designs2.
+
+
+```{r}
+
+mvn(datos,univariate_test = "Lillie")
+```
+El resultado de aplicar este test es el mismo que anteriormente. La mitad de las varibales no siguen una distribución normal.
+
+Ahora vamos a analzar la correlación entre variables.
+
+```{r}
+R2<-cor(datos,method="pearson")
+R2
+
+```
+Apreciamos que vocab1 y vocab2 tienen una correlación muy fuerte, lo cuál es lógico porque ambas miden vocabulario. 
+En general, las variables vocab1, vocab2, similar1 y veranal2 tienen una alta correlación.
+
+Veamos mediante métodos gráficos.
+
+```{r}
+library(corrplot)
+corrplot(R2,sig.level=0.05,typ="lower")
+
+
+library(ggcorrplot)
+
+ggcorrplot(R2,type="lower",hc.order = T)
+```
+Visto queda que las correlaciones son bastantes altas.
+
+Ahora calculamos el determinante de la matriz de correlaciones:
+
+```{r}
+det(R2)
+```
+Es un valor bajo, pero mayor que cero, lo que indica que hay correlación entre las variables, lo cual es bueno para hacer análisis factorial y que la matriz no es singular, por lo que podemos continuar.
+
+Realizaremos el test de esfericidad de Bartlett
+
+```{r}
+library(psych)
+cortest.bartlett(R2,n=nrow(datos))
+```
+
+Como el pvalor es menor que 0.05, se rechaza Ho. 
+Esto indica que sí existe correlación suficiente entre las variables como para justificar un Análisis Factorial.
+
+Antes de comenzar con la extracción de factores se debe calcular el estadístico de Kayser-Meyer-Olkin.
+
+```{r}
+library(psych)
+KMO(datos)
+```
+Observamos que todos los valores son bastante altos y que el estadístico global vale 0.9, por lo que
+la adecuación de la muestra será bastante buena al análisis factorial.
+
+DETERMINACIÓN DEL NÚMERO DE FACTORES A EXTRAER: 
+Calculamos los autovalores de la matriz de correlaciones:
+
+```{r}
+eigen(R2)$values
+
+```
+Sabemos que cuanto mayor sea el autovalor, más importante es ese factor.
+Solo el primer autovalor cumple el criterio de ser mayor que 1, lo que indica que debemos quedarnos con 1 solo factor según Kayser.
+
+
+Estudiamos el porcentaje de varianza que este factor aportará :
+
+```{r}
+eigen(R2)$values/nrow(R2)*100
+```
+y de forma acumulada
+
+```{r}
+
+cumsum(eigen(R2)$values/nrow(R2)*100)
+
+```
+
+Si realizamos  otros métodos para determinar el número de factores tenemos:
+```{r}
+
+scree(R2, pc=T)
+
+fa.parallel(R2,n.obs=nrow(datos),fa="fa",fm="ml")
+
+
+
+
+library(psych)
+library(nFactors)
+ac2<-parallel(subject=nrow(datos),var=ncol(datos),rep=1000,cent=.05)
+nS2 <- nScree(x=eigen(R2)$values, aparallel=ac2$eigen$qevpea)
+plotnScree(nS2)
+
+
+
+```
+
+Gracias a los gráficos llegamos a la conclusión de que será más óptimo quedarnos con 2 factores. 
+
+
+```{r}
+facCP2<-prcomp(datos,scale.=TRUE,tol=NULL)
+summary(facCP2)
+```
+
+Ahora tenemos que obtener las cargas factoriales, multiplicando  cada columna por la raíz cuadrada del autovalor correspondiente.
+
+```{r}
+
+cargasCP2<-matrix(0,8,2)  #pongo 2 porque he elegido extraer 2 factores
+
+for (i in 1:2) cargasCP2[,i]<-facCP2$rotation[,i]*facCP2$sdev[i]
+cargasCP2
+```
+Cada uno de estos valores es la correlación que va a tener cada variable con cada uno de los 2 factores hemos seleccionado. 
+Se puede apreciar que todas las variables están muy fuertemente relacionadas con el primer factor.
+Mientras que el factor 2 tiene cargas mucho más pequeñas.
+
+De manera gráfica:
+```{r}
+fa.diagram(cargasCP2)
+```
+
+Todas las variables están conectadas fuertemente a F1 y F2 no tiene ninguna conexión.
+
+
+Podemos seguir con las comunalidades. Estas se definen como la parte de explicación de cada variable. La comunalidad es el
+cuadrado de la suma de las cargas para los factores seleccionados. 
+```{r}
+
+comunalidadCP<-matrix(0,8,2)
+for (i in 1:8)
+{for (j in 1:2)
+{comunalidadCP[i,1]=comunalidadCP[i,1]+cargasCP2[i,j]^2
+comunalidadCP[i,2]=1-comunalidadCP[i,1]}}
+comunalidadCP
+
+
+```
+Los valores de la primera columna son altos en general (están entre 0.72 y 0.85), por lo que vemos que las variables están bien explicadas. 
+Las unicidades,lo que queda sin explicar (2ª columna) son muy bajas, lo que confirma que el modelo de 2 factores es muy adecuado. 
+
+Representaciones gráficas
+```{r}
+
+biplot(facCP2)
+
+library(factoextra)
+fviz_pca_biplot(facCP2)
+fviz_pca_var(facCP2)
+
+#No se pueden apreciar bien porque la muestra es grande
+
+
+
+
+
+```
+
+Seguimos con las rotaciones
+```{r}
+rotacionCP<-varimax(cargasCP2,normalize=T)$loadings
+print(rotacionCP,cutoff=0.3)
+
+```
+Las variables V1, V3, V5 y V6 están claramente agrupadas en el Factor 1 y las variables V2, V4, V7 y V8 se agrupan en el factor 2. 
+
+
+Graficamente 
+
+```{r}
+fa.diagram(rotacionCP)
+```
+
+
+Sobre estos ejes rotados podemos ver como se posicionan las variables o una ampliación del gráfico anterior:
+
+
+```{r}
+plot(rotacionCP[,1],rotacionCP[,2])
+text(rotacionCP[,1],rotacionCP[,2],labels=names(datos),cex=.7)
+
+
+fe <- fa.extend(cor(datos), 2,1:8,8)
+extension.diagram(fe)
+
+
+```
+
+Medidas de consistencia
+Tomaremos para cada grupo de variables la medida del 𝛼 de Cronbach.
+
+
+
+```{r}
+
+library(psych)
+
+#Creamos subconjuntos según los factores
+datos1 <- datos[, c("vocab1", "similar1", "vocab2", "veranal2")]
+datos2 <- datos[, c("designs1", "matrix1", "matrix2", "designs2")]
+
+# Calculamos alfa de Cronbach para cada grupo
+alpha(datos1, check.keys = TRUE)
+alpha(datos2, check.keys = TRUE)
+
+#Calculamos el estadístico que nos interesa en nuestro estudio 
+
+
+alpha(datos1,check.keys=TRUE)$total[1]
+alpha(datos2,check.keys=TRUE)$total[1]
+
+```
+
+Ambos estadísticos son valores mayores que 0.7. Concretamente 0.9191956	 para el primer grupo y 0.8764991 para el segundo, lo que indica que los grupos son consistentes. 
+
+Puntuaciones factoriales.
+
+
+```{r}
+facCP2$x[,1:2]
+
+```
+
+Graficamente
+```{r}
+plot(facCP2$x[,1],facCP2$x[,2])
+text(facCP2$x[,1],facCP2$x[,2],labels=rownames(datos),cex=.7)
+
+
+fviz_pca_ind(facCP2)
+```
+
+
+SEGUNDO EJERCICIO
+
+Los datos del fichero sdq.xls contiene los valores para 425 estudiantes de 30 variables de autopercepción. Los valores van de 1 a 6 (Falso a verdadero).
+
+```{r}
+library(readxl)
+datos<-read_excel("sdq.xls")
+head(datos)
+summary(datos)
+```
+
+Antes de empezar a hacer el análisis, contrastáremos la correlación, normalidad y linealidad. 
+En primer lugar contrastaremos la normalidad de forma univariante con Kolmogorov y multivariante con Henze-Zirkler. 
+
+```{r}
+library("mvnormtest")
+library(MVN)
+library(nortest)
+
+lapply(datos, lillie.test)
+  mvn(datos, univariate_test="Lillie")
+
+```
+
+Los datos no siguen una normal multivariante ni univariante. 
+
+En segundo lugar analizamos la correlación entre variables. 
+
+```{r}
+R<-cor(datos, method="pearson")
+library(corrplot)
+corrplot(R, sig.level=0.05, typ="lower")
+library(ggcorrplot)
+ggcorrplot(R, type="lower", hc.order=T)
+det(R)
+```
+Como no lo tenemos claro del todo, contrastamos de forma efectiva el test de Barlett. 
+
+```{r}
+library(psych)
+cortest.bartlett(R, n=nrow(datos))
+
+```
+Afirmando que podemos rechazar la hipótesis nula y por tanto va a existir correlación entre las variables. 
+
+Como prueba previa se debe calcular el estadístico de Kayser-Meyer-Olkin. 
+
+```{r}
+library(psych)
+KMO(datos)
+
+```
+
+Se observa un estadístico global de KMO de 0.88 y los parciales todos superiores a 0.79 por lo que la adecuación de la muestra será bastante buena al análisis factorial. 
+
+En primer lugar determinamos el número de factores a extraer. 
+
+```{r}
+eigen(R)$values
+
+```
+Por lo que al haber 6 autovalores mayores de 1, nos quedaríamos con 6 factores como primera decisión. Si estudiamos el porcentaje que esos 6 factores aportarán tendremos para cada factor: 
+
+
+```{r}
+cumsum(eigen(R)$values/nrow(R)*100)
+```
+
+Vemos como a partir del 3er factor empiezan a aportar alrededor del 5% por lo que aunque en una primera impresión decidimos quedarnos con 6, podriamos pasar a hacerlos con 3. 
+
+Si realizamos otros métodos para determinar el numero de factores tenemos: 
+
+```{r}
+scree(R, pc=T)
+fa.parallel(R, n.obs=nrow(datos), fa="fa", fm="ml")
+library(psych) 
+library(nFactors)
+ac2<-parallel(subject=nrow(datos),var=ncol(datos),rep=1000,cent=.05) 
+nS2 <- nScree(x=eigen(R)$values, aparallel=ac2$eigen$qevpea)
+plotnScree(nS2)
+```
+
+Por lo que no hay una decisión clara, por lo que decidiremos trabajar con 3 factores. 
+
+Seguiremos a analizar factorialmente los datos. 
+
+Para obtener las cargas factoriales, es decir que es cada factor tenemos que: 
+
+```{r}
+facCP2<-prcomp(datos, scale.=T, tol=NULL)
+cargasCP2<-matrix(0,30,3)
+for (i in 1:3) 
+cargasCP2[,i]<-facCP2$rotation[,i]*facCP2$sdev[i] 
+cargasCP2
+```
+
+En este caso al haber más variables ya no es tan fácil de interpretar estos valores directamente, si usamos la gráficas de las correlaciones con cada factor. 
+
+```{r}
+fa.diagram(cargasCP2, sort=T, labels=NULL)
+fe2<-fa.extend(cor(datos), 3, 1:30, 30, rotate="varimax")
+extension.diagram(fe2)
+```
+
+Aquí con este gráfico vemos que variables se asocian con los factores, y cuales no se relacionan con ninguna como sdq15r, mientras que sdq30r se relaciona con el factor 2 directamente con un peso de 0.8. 
+
+Ahora estudiamos las comunalidades, es decir como de bien está representada cada variable: 
+
+```{r}
+comunalidadCP2<-matrix(0,30,2)
+for (i in 1:30) 
+  {for (j in 1:3)
+{comunalidadCP2[i,1]=comunalidadCP2[i,1]+cargasCP2[i,j]^2
+comunalidadCP2[i,2]=1-comunalidadCP2[i,1]}} 
+comunalidadCP2
+
+```
+Podemos ver como hay variables que estan muy mal explicadas como la 26, 15.05% frente a 84.94% mientras que hay otras que están mejor explicadas, aún así habrá que tenerlo en cuenta a la hora de la interpretación final. 
+
+
+Si hacemos las representaciones gráficas, vemos como no tiene sentido representar los individuos en casos como este con un tamaño tan grande de muestra: 
+
+```{r}
+library(psych)
+library(nFactors)
+biplot(facCP2)
+fviz_pca_biplot(facCP2)
+fviz_pca_var(facCP2)
+```
+
+
+Si hiciéramos las representaciones parciales, deberíamos hacer todas las combinaciones de 1 a 3, pero conforme se rebaja la dimensión empiezan a no tener sentido. 
+
+```{r}
+fviz_pca_var(facCP2, axes=c(1,3))
+fviz_pca_var(facCP2, axes=c(1,2))
+fviz_pca_var(facCP2, axes=c(2,3))
+```
+```{r}
+facCP2$x[1:10,1:3]
+```
+Aquí vemos la proyección de cada individuo sobre cada componente. 
+
+Analizamos las rotaciones para interpretar mejor las cargas factoriales.  
+
+```{r}
+rotacionCP<-varimax(cargasCP2, normalize=T)$loadings
+print(rotacionCP, cutoff=0.3)
+
+
+```
+
+Vemos como se agrupan las variables en los diferentes factores, y por ejemplo vemos claramente que los del factor 3 son todos negativos. Además de varianza acumulada aporta casi un 50%.
+
+Podemos expresar los factores como :
+
+$F_{1}=0.832X_{1}+0.713X_{4}+...$
+$F_{2}=0.646X_{3}+0.560X_{6}+...$
+$F_{3}=-0.694X_{2}-0.598X_{5}+...$
+
+En este caso la explicación si obtenemos el gráfico será: 
+
+```{r}
+fa.diagram(rotacionCP)
+
+```
+
+Vemos un primer factor marcado por las variables V1,V19,... frente a un segundo factor marcado porV18,V30 y un tercero marcado por V29 y V2. 
+
+```{r}
+fe <- fa.extend(cor(datos), 3,1:30,30) 
+extension.diagram(fe)
+```
+
+
+Las medidas de consistencia mide, si dentro de ellos existe consistencia. 
+
+
+EJERCICIO 3 
+
+Se supone que estos 10 ítems reflejan dos aspectos conductuales de TDAH: problemas de atención y problemas
+de hiperactividad/impulsividad. Se asumió que los primeros cinco ítems tocarían la dimensión de problemas
+de atención, mientras que los últimos cinco ítems tocarían la dimensión de hiperactividad/impulsividad.
+Comprobarlo mediante un Análisis Factorial.
+```{r}
+library(readxl)
+datos<-read_excel("adhd.xls")
+head(datos)
+summary(datos)
+nrow(datos)
+
+```
+Como primera hipótesis contrastaremos la normalidad tanto univariante como multivariante.
+```{r}
+library(mvnormtest)
+library(nortest)
+library(MVN)
+
+lapply(datos,lillie.test) #la muestra es grande
+```
+
+Todos los pvalores son menores que 0.05, esto indica que las variables no siguen una distribución normal.
+
+```{r}
+mvn(datos,univariate_test = "Lillie")
+
+
+```
+
+No se da la normalidad ni marginal ni parcial.
+
+Ahora vamos a analzar la correlación entre variables.
+
+```{r}
+R2<-cor(datos,method="pearson")
+R2
+
+```
+En general, las correlaciones son positivas y de baja a moderada intensidad.
+La mayoría de los valores están entre 0.3 y 0.6, lo que sugiere que las variables tienen cierta relación, pero no muy fuerte.
+Las correlaciones entre ítems de diferentes grupos tienden a ser más bajas, por ejemplo: effort y talks con un 0.33.
+
+Veamos mediante métodos gráficos.
+
+```{r}
+library(corrplot)
+corrplot(R2,sig.level=0.05,typ="lower")
+
+
+library(ggcorrplot)
+
+ggcorrplot(R2,type="lower",hc.order = T)
+```
+
+Ahora calculamos el determinante de la matriz de correlaciones:
+
+```{r}
+det(R2)
+```
+Es un valor cercano a 0, vamos a suponer que la matriz es significativa. Para contrastarlo de
+forma efectiva realizaremos el test de esfericidad de Bartlett.
+
+
+```{r}
+library(psych)
+cortest.bartlett(R2,n=nrow(datos))
+
+```
+
+Como el pvalor es menor de 0.05 podemos rechazar la hipótesis nula y por tanto existe la correlación entre las variables.
+
+Como prueba previa se debe calcular el estadístico de Kayser-Meyer-Olkin
+
+```{r}
+library(psych)
+KMO(datos)
+
+```
+
+El valor del estadísitico global es 0.91 y los parciales son todos mayores que 0.8 por lo que la adecuación de la muestra será bastante buena al análisis factorial. 
+
+Determinación del número de factores a extraer: 
+Calculamos los autovalores de  la matriz de correlaciones
+
+```{r}
+eigen(R2)$values
+```
+
+Hay 2 valores mayores que la unidad, por lo que nos quedaremos con 2 factores como primera decisión. 
+
+Ahora estudiamos el porcentaje de varianza de esos 2 factores:
+
+```{r}
+eigen(R2)$values/nrow(R2)*100
+
+
+```
+
+ y de forma acumulada
+```{r}
+cumsum(eigen(R2)$values/nrow(R2)*100)
+```
+ 
+ Con los 2 primer factores se explica el 62.88% y los siguientes van aportando cada vez menos.
+ 
+ Si realizaramos otros métodos  para determinar el número de factores tenemos:
+ 
+```{r}
+scree(R2, pc=T)
+fa.parallel(R2,n.obs=nrow(datos),fa="fa",fm="ml")
+library(psych)
+library(nFactors)
+ac2<-parallel(subject=nrow(datos),var=ncol(datos),rep=1000,cent=.05)
+nS2 <- nScree(x=eigen(R2)$values, aparallel=ac2$eigen$qevpea)
+plotnScree(nS2)
+
+
+```
+
+Por lo tanto, seguimos con la elección de 2 factores.
+```{r}
+facCP2<-prcomp(datos,scale.=TRUE,tol=NULL)
+summary(facCP2)
+```
+
+Ahora tenemos que obtener las cargas factoriales, multiplicando  cada columna por la raíz cuadrada del autovalor correspondiente.
+
+```{r}
+
+cargasCP2<-matrix(0,10,2)  #pongo 2 porque he elegido extraer 2 factores
+
+for (i in 1:2) cargasCP2[,i]<-facCP2$rotation[,i]*facCP2$sdev[i]
+cargasCP2
+
+```
+
+De manera gráfica:
+```{r}
+fa.diagram(cargasCP2)
+```
+
+Todas las variables están conectadas fuertemente a F1 y F2 no tiene ninguna conexión.
+
+Podemos seguir con las comunalidades.  
+```{r}
+
+comunalidadCP<-matrix(0,10,2)
+for (i in 1:10)
+{for (j in 1:2)
+{comunalidadCP[i,1]=comunalidadCP[i,1]+cargasCP2[i,j]^2
+comunalidadCP[i,2]=1-comunalidadCP[i,1]}}
+comunalidadCP
+```
+
+Vemos como las variables están explicadas entre 50% y 70% frente a un 25%-50% que se deja sin explicar. 
+La variable que deja sin explicar un mayor porcentaje es la variable 9 mientras que la 6 es la que mejor explicada está dejando un 22% sin explicar.
+
+Representaciones gráficas
+```{r}
+
+biplot(facCP2)
+
+library(factoextra)
+fviz_pca_biplot(facCP2)
+fviz_pca_var(facCP2)
+
+#No se pueden apreciar bien porque la muestra es grande
+```
+
+No tiene sentido hacer las representaciones parcial en este caso porque solo tenemos 2 factores.
+
+
+Seguimos con las rotaciones
+
+```{r}
+rotacionCP<-varimax(cargasCP2,normalize=T)$loadings
+print(rotacionCP,cutoff=0.3)
+
+```
+
+Las variables V1, V3, V5 y V6 están claramente agrupadas en el Factor 1 y las variables V2, V4, V7 y V8 se agrupan en el factor 2. 
+Las variables del factor uno están bien correladas y negativas, mientras  que las del factor 2 están correladas positivamente. 
+Finalmente proporcionan un 62.9% de la varianza, que es un buen porcentaje.
+
+Graficamente:
+
+```{r}
+fa.diagram(rotacionCP)
+```
+
+Sobre estos ejes rotados podemos ver como se posicionan las variables o una ampliación del gráfico anterior:
+
+
+```{r}
+plot(rotacionCP[,1],rotacionCP[,2])
+text(rotacionCP[,1],rotacionCP[,2],labels=names(datos),cex=.7)
+
+
+fe <- fa.extend(cor(datos), 2,1:8,8)
+extension.diagram(fe)
+
+
+```
+
+
+Medidas de consistencia
+Tomaremos para cada grupo de variables la medida del 𝛼 de Cronbach.
+
+```{r}
+
+library(psych)
+
+#Creamos subconjuntos según los factores
+datos
+datos1 <- datos[, c("instruct", "effort", "organize", "forget", "attention")]
+datos2 <- datos[, c("go", "talks", "fidgets","turns","runs")]
+
+# Calculamos alfa de Cronbach para cada grupo
+alpha(datos1, check.keys = TRUE)
+alpha(datos2, check.keys = TRUE)
+
+#Calculamos el estadístico que nos interesa en nuestro estudio 
+
+
+alpha(datos1,check.keys=TRUE)$total[1]
+alpha(datos2,check.keys=TRUE)$total[1]
+
+```
+
+Ambos estadísticos son valores mayores que 0.8. Concretamente 0.8551184	 para el primer grupo y 0.8327616 para el segundo, lo que indica que los grupos son consistentes. 
+
+Puntuaciones factoriales.
+
+```{r}
+facCP2$x[,1:2]
+
+```
+
+Graficamente:
+```{r}
+plot(facCP2$x[,1],facCP2$x[,2])
+text(facCP2$x[,1],facCP2$x[,2],labels=rownames(datos),cex=.7)
+
+
+fviz_pca_ind(facCP2)
+```

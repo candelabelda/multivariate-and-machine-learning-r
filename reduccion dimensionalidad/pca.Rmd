@@ -1,0 +1,179 @@
+---
+title: "Práctica 1 PCA"
+author: "María Candelaria Belda Rodríguez"
+date: "2025-09-29"
+output: github_document
+---
+
+#### Ejercicio 1 
+Repite los cálculos para las dos variables correspondientes a la amplitud de las cabezas del conjunto de datos (b1 y b2) para obtener los coeficientes de las componentes principales.
+
+```{r}
+data("frets", package = "boot")
+head(frets)
+```
+
+En primer lugar seleccionamos las variables b1 y b2. 
+
+```{r}
+head_dat<-frets[,c("b1", "b2")]
+```
+
+Como vimos en teoría, para realizar el análisis de componentes principales en primer lugar debemos calcular la matriz de covarianzas, lo cual podemos hacer en R mediante la función cov(). 
+
+```{r}
+cov_head<-cov(head_dat)
+cov_head
+```
+
+Seguidamente obtenemos los valores y vectores propios de esta matriz de covarianzas.
+
+```{r}
+e1g<-eigen(cov_head)
+e1g
+```
+
+Dados estos resultados las dos componentes principales corresponderían a:
+
+$y_{1} = -0.7523 x_{1}-0.6587x_{2}$
+$y_{1} = 0.6587 x_{1}-0.7523x_{2}$
+
+Ya que los vectores propios nos denotan los coeficientes para cada variable original, ordenados por sus correspondientes valores propios de mayor a menor. Es decir, la primera componente será la que mayor valor
+propio tenga, en este caso 85.05, y sus coeficientes serán -0.7523 para la amplitud de la cabeza del primer hijo y -0.6587 para la amplitud de la cabeza del segundo hijo.
+
+La varianza de cada una de las componentes viene dada por su valor propio correspondiente. Nótese que la varianza suma de las dos componentes ha de ser igual a la varianza de las dos variables originales, en este caso 99.38.
+
+```{r}
+cov_head
+diag(cov_head)
+sum(diag(cov_head))
+e1g$values
+sum(e1g$values)
+```
+
+La proporción de varianza mantenida por la primera componente vendrá dada por la varianza de la primera componente dividida entre la suma de varianzas de todas las componentes. 
+
+```{r}
+e1g$values[1]/sum(e1g$values)
+```
+
+Para calcular el valor (score) que tendría la primera familia, en el nuevo espacio definido por las componentes principales, tendremos que multiplicar los valores centrados (restándoles la media) de cada una de las variables originales por su coeficiente correspondiente que viene dado por el vector propio de esa componente principal.
+
+```{r}
+means_head<-colMeans(head_dat) #Medias de cada variable (b1, b2)
+means_head
+e1g$vectors[,1] 
+e1g$vectors[,2]
+as.numeric(head_dat[1,]) #Variables b1 y b2 para la familia 1
+e1g$vectors[,1] %*% as.numeric(head_dat[1,]-means_head)
+e1g$vectors[,2] %*% as.numeric(head_dat[1,]-means_head)
+```
+
+$-0.7523 \cdot (155-151.12) - 0.6587 \cdot (145-149.24) = -0.1258$
+$0.6587 \cdot (155-151.12) - 0.7523 \cdot (145-149.24) = -3.47$
+
+- ¿Cuánta varianza de los datos originales se explica con las dos primeras   componentes principales? ¿Por qué?
+
+```{r}
+e1g$values[1]/sum(e1g$values)*100 #Primera componente
+e1g$values[2]/sum(e1g$values)*100 #Segunda componente 
+
+(e1g$values[1]/sum(e1g$values)+e1g$values[2]/sum(e1g$values))*100 #Las dos primeras componentes 
+```
+
+Vemos como con las dos primeras componentes explicamos el 100% de los datos, ya que sólo estamos trabajando con dos únicas variables. 
+La primera componente explica un 85.58% y la segunda un 14.41%. 
+
+#### Ejercicio 2
+
+Repite los cálculos utilizando las cuatro variables del conjunto de datos simultáneamente (l1, l2, b1 y b2) para obtener los coeficientes de las componentes principales y haz un gráfico de la varianza explicada por cada componente principal (scree plot o del “codo”).
+
+-¿Cuánta varianza de los datos originales se explican con las dos primeras componentes principales?
+
+
+Como vimos en teoría, para realizar el análisis de componentes principales en primer lugar debemos calcular la matriz de covarianzas, lo cual podemos hacer en R mediante la función cov(). 
+
+```{r}
+cov_head1<-cov(frets)
+cov_head1
+```
+
+Seguidamente obtenemos los valores y vectores propios de esta matriz de covarianzas.
+
+```{r}
+e1g1<-eigen(cov_head1)
+e1g1
+```
+
+Dados estos resultados las dos componentes principales corresponderían a:
+
+$y_{1} = -0.5695 x_{1}-0.4061 x_{2} - 0.6011 x_{3} -0.3863 x_{4}$
+$y_{2} = 0.6928 x_{1}+0.2193 x_{2} - 0.6330 x_{3} -0.2668 x_{4}$
+$y_{3} = -0.4422 x_{1}+0.8699 x_{2} - 0.2089 x_{3} +0.0624 x_{4}$
+$y_{4} = -0.0086 x_{1}-0.1734 x_{2} - 0.4407 x_{3} +0.8806 x_{4}$
+
+Ya que los vectores propios nos denotan los coeficientes para cada variable original, ordenados por sus correspondientes valores propios de mayor a menor. 
+
+Para verlos gráficamente realizamos el gráfico del codo: 
+
+```{r}
+library(psych)
+scree(cov_head1, factors=F, pc=T)
+```
+
+Vemos como el codo se presenta en la segunda componente por lo que viendo el gráfico sería recomendable quedarnos con dos componentes. 
+
+
+La varianza de cada una de las componentes viene dada por su valor propio correspondiente. Nótese que la varianza suma de las dos componentes ha de ser igual a la varianza de las dos variables originales, en este caso 295.48.
+
+```{r}
+cov_head1
+diag(cov_head1)
+sum(diag(cov_head1))
+e1g1$values
+sum(e1g1$values)
+```
+
+La proporción de varianza mantenida por las componentes vendrá dada por la varianza de cada componente dividida entre la suma de varianzas de todas las componentes. 
+
+```{r}
+e1g1$values[1]/sum(e1g1$values)*100
+e1g1$values[2]/sum(e1g1$values)*100
+e1g1$values[3]/sum(e1g1$values)*100
+e1g1$values[4]/sum(e1g1$values)*100
+(sum(e1g1$values[1]+e1g1$values[2])/sum(e1g1$values))*100
+```
+
+Finalmente la varianza que explica las dos primeras componentes corresponde al 90.84%. 
+
+#### Ejercicio 3
+
+Para calcular el valor (score) que tendría la primera familia, en el nuevo espacio definido por las componentes principales, tendremos que multiplicar los valores centrados (restándoles la media) de cada una de las variables originales por su coeficiente correspondiente que viene dado por el vector propio de esa componente principal.
+
+```{r}
+means_head<-colMeans(frets) #Medias de cada variable
+means_head
+e1g1$vectors[,1] #Primer vector propio
+e1g1$vectors[,2] #Segundo vector propio
+as.numeric(frets[1,]) #Variables para la familia 1
+datos<-frets
+as.matrix(datos[1,]-means_head)
+e1g1$vectors[,1] 
+
+m<-matrix(NA, nrow=25, ncol=2)
+
+  for(i in 1:25) {
+  datos<-frets
+  d<-e1g1$vectors[,1]%*%as.numeric(datos[i,]-means_head)
+  e<-e1g1$vectors[,2]%*%as.numeric(datos[i,]-means_head)
+  m[i,]<-c(d,e)
+  }
+  
+m
+
+plot(m, xlab="PC1", ylab="PC2")
+  
+```
+
+Finalmente vemos en el gráfico las primera componente frente a la segunda. 
+
