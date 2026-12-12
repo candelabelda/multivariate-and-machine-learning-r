@@ -1,0 +1,198 @@
+---
+title: "Entrega Arboles"
+author: "María Candelaria Belda Rodríguez y Aridian Cabrera Santana"
+date: "2025-05-26"
+output: github_document
+---
+
+EJERCICIO 1
+
+El set de datos Carseats, disponible en paquete ISLR, contiene información sobre la venta de sillas infantiles en 400 tiendas distintas. Para cada una de las 400 tiendas se han registrado 11 variables. Se pretende generar un modelo de clasificación que permita predecir si una tienda tiene ventas altas (Sales > 8) o bajas (Sales <= 8) en función de todas las variables disponibles
+
+```{r}
+library("reshape") 
+library("ggplot2")
+library("lattice")
+library("caret") 
+library("rpart")
+library("rpart.plot")
+library(ISLR)
+library(dplyr)
+head(Carseats)
+Carseats
+
+Carseats$Sales <-as.factor(ifelse(Carseats$Sales>8, "Mayorque8", "Menorque8"))
+
+datos<-Carseats
+```
+
+
+Usamos el método de remuestreo de validación cruzada con 10 grupos. 
+
+```{r}
+entrenamiento <- trainControl( method = "cv", number = 10, classProbs = TRUE, summaryFunction = twoClassSummary )
+```
+
+Usamos la función rpart con el modelo de entrenamiento pero en primer lugar tomaremos una semilla fija para obtener los mismos resultados 
+
+```{r}
+set.seed(101) 
+summary(datos)
+modelo <- train(Sales ~ ., data=datos, method="rpart", metric="ROC", trControl=entrenamiento)
+modelo
+```
+
+```{r}
+ggplot(melt(modelo$resample[,-4]),aes(x= variable, y= value, fill=variable))+ geom_boxplot(show.legend=FALSE)+ xlab(NULL) +ylab(NULL)
+```
+
+Los resultados de validación cruzada quedan recogidos en los diagramas de caja, donde se pueden ver los valores entre los que oscilan las principales medidas de bondad de clasificación en los 10 grupos del proceso de validación.
+
+Estas medidas son:
+
+Sensibilidad: medida de la probabilidad de que un caso real positivo se clasifique como positivo.
+
+Especificidad: frecuencia con la que un caso real negativo se clasifica como negativo.
+
+ROC: al graficar la sensibilidad (tasa de verdaderos positivos) frente a la tasa de falsos positivos (también denominada 1 - especificidad), se obtiene la curva ROC. La diagonal ascendente representa la aleatoriedad. Cuanto más grande sea el área bajo la curva ROC, mejor será la precisión obtenida.
+
+Vemos que el valor óptimo es para el parámetro de 0.046.
+
+Si representamos el arbol de clasificación tendremos: 
+
+```{r}
+rpart.plot(modelo$finalModel)
+```
+
+El árbol generado es muy sencillo (solo se seleccionan las mejores particiones y se eliminan las que carecen de interés a efectos predictivos) y, por tanto, más fácil de interpretar.
+
+Si "ShelveLocGood" concluimos que no, y el precio es menor que 93, las ventas serán mayores que 8, mientras que si es mayor que 93, las ventas serán menores que 8. Y finalmente si "ShelveLocGood" concluimos que 1, las ventas serán mayores que 8. 
+
+Se seleccionan las variables que generan las mejores particiones. Aquellas que no aparecen no generan particiones interesantes a nivel predictivo. Esto también se entiende con la importancia de variables explicada más abajo.
+
+Este modelo se puede mejorar ajustando automáticamente el hiperparámetro incluido en rpart para el entrenamiento de árboles de decisión. Por consiguiente, primero es necesario conocer el hiperparámetro a optimizar en el algoritmo implementado en R que se esté utilizando.
+
+```{r}
+modelLookup("rpart")
+modelo$modelInfo$parameters
+```
+
+El hiperparámetro a optimizar es la complejidad del árbol, y se aplica en la fase de parada durante la construcción del árbol.Esta fase tiene como función principal evitar divisiones que no valgan la pena. El hiperparámetro de complejidad ￿ (o cp en los resultados) puede entenderse como un umbral que permite divisiones (splits) en cada nodo del modelo siempre y cuando haya una mejora mínima en las métricas. Es necesario definir los valores de dicho hiperparámetro que se quieren evaluar con el objetivo de obtener su valor óptimo.
+
+```{r}
+valoresCP <- expand.grid(cp = seq(0.01,0.05,0.01)) 
+set.seed(101) 
+modelo2 <- train(Sales ~ ., data=datos, method="rpart", metric="ROC", trControl=entrenamiento, tuneGrid=valoresCP) 
+modelo2
+```
+
+De forma automática se construyen diversos árboles para cada uno de los valores explicitados del parámetro de complejidad. Usamos el valor de ROC para la elección del valor óptimo del hiperparámetro de complejidad, por lo que se determina que finalmente el óptimo es 0,01, puesto que en ese caso el área bajo la curva ROC alcanza el valor máximo: 77,76%. Por tanto, ajustando el hiperparámetro se ha aumentado la precisión del modelo en casi 7 puntos porcentuales respecto al 70,7% que tenía el modelo sin ajuste automático de cp. 
+
+```{r}
+rpart.plot(modelo2$finalModel)
+```
+
+Con el objetivo de aumentar la generalidad del árbol y facilitar su interpretación, se procede a reducir su tamaño podándolo. Para ello se establece el criterio de que un nodo terminal tiene que tener, como mínimo, 50 observaciones
+
+
+```{r}
+arbol <- rpart(Sales ~ ., data=datos, cp= 0.01, control = rpart.control(minbucket = 50))
+rpart.plot(arbol)
+```
+
+Como puede observarse, el número de nodos terminales del árbol se ha reducido considerablemente (de 11 a 3).
+
+En este caso si la localización de la estanteroa es buena, las ventas serán mayores que 8. En cambio si no es buena, y el precio es menor que 95, las ventas serán mayores que 8 mientras que si es mayor que 95 el precio las ventas serán menores que 8. 
+
+Se puede ver de forma sencilla las reglas como: 
+
+```{r}
+rpart.rules(arbol)
+```
+
+Si vemos la tabla de confusión tenemos:
+
+```{r}
+predichos <- predict(arbol, type='class') 
+tabla <- table(Vobservado=datos$Sales, Vpredicho=predichos) 
+tabla
+
+sum(diag(tabla)) / sum(tabla)
+confusionMatrix(predichos, datos$Sales)
+```
+
+Tomando los valores medios. 
+
+
+EJERCICIO 2 
+
+El set de datos Boston disponible en el paquete MASS contiene precios de viviendas de la ciudad de Boston, así como información socioeconómica del barrio en el que se encuentran. Se pretende ajustar un modelo de regresión que permita predecir el precio medio de una vivienda (medv) en función de las variables disponibles.
+
+Cargamos los datos Boston
+
+```{r}
+library(MASS)
+data(Boston)
+datos<-Boston
+head(datos)
+summary(datos)
+```
+
+Entrenamos el modelo
+
+```{r}
+set.seed(101)
+modelo3 <- rpart(medv ~ ., data=Boston, method="anova") #Queremos predecir el precio medio de una vivienda (medv)
+```
+
+```{r}
+modelo3$cptable
+```
+
+En la salida anterior xerror es el error de validación cruzada, rel error es el xerror reescalado para
+que el valor máximo sea 1 y xstd es la desviación típica del error de la validación cruzada.
+
+Se observa que para valores muy altos del hiperparámetro de complejidad (CP), el SSE (error de validación cruzada) es muy elevado, alcanzando aproximadamente 1,01. Esto indica que el modelo es demasiado sencillo, con nula potencia predictiva. A medida que el CP disminuye, el SSE se va reduciendo de forma progresiva. Finalmente, para CP = 0,01, el SSE se reduce hasta llegar a aproximadamente 0,28, por lo que el árbol será mucho mejor.
+
+Pintamos el árbol obtenido
+
+```{r}
+rpart.plot(modelo3)
+```
+
+El resultado del modelo se muestra en el árbol. La interpretación de este árbol sería:
+
+- Si el número medio de habitaciones por vivienda (rm) es menor a 6.9, el precio medio de la vivienda será aproximadamente 20.
+
+- En el caso de que rm sea menor a 6.9 y el porcentaje de población con menor nivel socioeconómico (lstat) sea mayor o igual a 14, entonces:
+
+  - Si además el índice de criminalidad por barrio (crim) es mayor o igual a 7, el precio medio será de aproximadamente 12.
+  
+  - Si, por el contrario, crim es menor a 7, el precio medio será de aproximadamente 17.
+
+- Si rm es menor a 6.9 y lstat es menor a 14:
+
+  - Si la distancia a los centros de empleo (dis) es mayor o igual a 1.6, el precio medio será aproximadamente 23.
+  
+  - Si dis es menor a 1.6:
+    - Si rm es menor a 6.5, el precio medio será aproximadamente 22.
+    
+    - Si rm es mayor o igual a 6.5, el precio medio será de aproximadamente 27.
+
+- En el caso contrario, si rm es mayor o igual a 6.9, entonces:
+  - Si rm es menor a 7.4, se evalúa lstat:
+  
+    - Si lstat es mayor o igual a 9.7, el precio medio será aproximadamente 23.
+    
+    - Si lstat es menor a 9.7, el precio medio será aproximadamente 38.
+  - Si rm es mayor o igual a 7.4, el precio medio será aproximadamente 45.
+
+o en forma de órdenes:
+
+```{r}
+modelo3
+```
+
+```{r}
+rpart.rules(modelo3)
+```

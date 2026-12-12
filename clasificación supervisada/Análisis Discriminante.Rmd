@@ -1,0 +1,255 @@
+---
+title: "Análisis Discriminante"
+author: "María Candelaria Belda Rodríguez"
+date: "2025-05-08"
+output: github_document
+---
+
+### Ejercicio 1 
+
+Los datos del fichero Wisconsin18.RData proceden de un estudio sobre diagnóstico del cáncer de mama por imagen. Mediante una punción con aguja fina se extrae una muestra del tejido sospechoso de la paciente. La muestra se tiñe para resaltar los núcleos de las células y se determinan los límites exactos de los núcleos. 
+
+El fichero contiene un data.frame, llamado Wisconsin cuyas variables son: 
+• Las 10 variables explicativas medidas en pacientes cuyos tumores fueron diagnosticados posteriormente. 
+• La variable tipo que contiene el tipo de tumor (benigno o maligno). 
+
+Toda la información de los datos está en enlace. 
+
+Se pide realizar un análisis de discriminante y realizar una predicción para dos valores elegidos por el investigador.
+
+
+En primer lugar nos descargamos y cargamos los siguientes paquetes para pasar a realizar el análisis. 
+
+```{r}
+library(tidyverse)
+library(MASS)
+library(psych)
+library(ggplot2)
+```
+
+Seguidamente cargamos los datos: 
+
+```{r}
+load("Wisconsin18.RData")
+datos<-Wisconsin
+```
+
+Como siempre debemos realizar una pequeña visualización de los datos: 
+
+```{r}
+str(datos)
+summary(datos)
+```
+
+Podemos observar como tenemos 10 variables numéricas y la última variable de factor con 2 niveles: benigno y maligno. 
+
+```{r}
+library(car)
+library(carData)
+scatterplotMatrix(datos[1:10])
+```
+
+```{r}
+pairs.panels(datos[1:10], gap=0, bg=c("red", "blue")[datos$tipo], pch=21)
+```
+
+Podemos ver como claramente hay diferentes agrupaciones de las variables dependiendo del tipo. 
+Por lo tanto vamos a buscar las funciones que puedan clasificar a cada individuo en diferentes grupos. 
+
+Si analizamos si siguen una distribución normal, tendremos: 
+
+```{r}
+library(pastecs)
+stat.desc(datos[, -11], basic=FALSE, norm=TRUE)
+```
+
+Este ejemplo no se cumple la normalidad al igual que el ejemplo iris Fisher. 
+
+A pesar de ello, al igual que hizo Fisher seguiremos con el ejercicio. 
+
+Para el Análisis Discriminante eso se usa la función lda: 
+
+```{r}
+discriminante<-lda(tipo~., data=datos)
+```
+
+En primer lugar vemos como las probabilidades de pertenencia a cada grupo son a benigno 62.74% mientras que a maligno 37.25%. 
+
+En segundo lugar vemos las medias por grupos. Podemos ver como aparentemente son muy diferentes por grupos, por ejemplo el area para benigno es 462.79 mientras que para maligno es 978.376. 
+
+Se puede contrastar que las medias son diferentes con un MANOVA. 
+
+```{r}
+anova<-manova(cbind(datos$radius, datos$texture, datos$perimeter, datos$area, datos$smoothness, datos$compactness, datos$concavity, datos$concavepoints, datos$symmetry) ~ datos$tipo, datos=datos)
+```
+```{r}
+summary(anova)
+```
+
+Finalmente tenemos los coeficientes de las funciones discriminantes, como tenemos 2 grupos habrá 1 funcion discriminante. 
+
+LD1= $2.1738 \times radius + 0.0974 \times texture - 0.2438 \times perimeter -0.004\times area+8.6102\times smoothness + 0.4314\times compactness +3.5923 \times concavity + 28.5297 \times concavepoints+4.4890\times symmetry-0.5292\times fractal$
+
+Finalmente tenemos lo que se explica (clasifica, discrimina) la función discriminante que como solo hay una, en este caso será el 100%. 
+
+Dentro de las opciones gráficas tenemos: 
+
+```{r}
+plot(discriminante, col=as.integer(datos$tipo))
+```
+
+```{r}
+plot(discriminante, dimen=1, type="b")
+```
+
+Vemos como en esta función habrá dos grupos claro, valores negativos (entre -4 u 0) para benigno, y entre (0 y 4) para maligno. 
+
+```{r}
+discriminante.predicciones <- predict(discriminante) 
+ldahist(data = discriminante.predicciones$x[,1], g=datos$tipo)
+```
+Si hubieran más de una función discriminante podríamos usar la orden pairs: 
+
+La siguiente orden muestra una matriz de gráficos para cada combinación de dos variables.Las regiones coloreadas delimitan cada área de clasificación.Cualquier observación que se encuentre dentro de una región pertenece a una especie.También nos proporciona la tasa de error aparente. 
+
+```{r}
+library(klaR)
+
+partimat(tipo ~ radius +texture +perimeter +area+smoothness, data=datos, method="lda")
+```
+
+La matriz de confusión es la tabla de aciertos de donde se genera la tasa de error aparente. Esta tabla es: 
+
+```{r}
+table(predict(discriminante)$class, datos$tipo)
+```
+
+En esta tabla vemos que nuestra función discriminante falla solo en 35 individuos, es decir hay 35 individuos que no los clasifica bien. 
+
+```{r}
+(1-sum(predict(discriminante)$class== datos$tipo)/ discriminante$N)*100
+```
+
+Esto significa que nos hemos equivocado en un 6.15% de las observaciones. También se puede hacer como 
+
+```{r}
+tabla<-table(predict(discriminante)$class, datos$tipo)
+sum(diag(tabla))/sum(tabla)
+```
+
+Siendo el porcentaje de aciertos del 93.84%. 
+
+Si quisiéramos predecir el valor de un nuevo individuo tendríamos que realizar: 
+
+```{r}
+nuevas.obs<-data.frame(rbind(c(13,14,88,535,0.12,0.033,0.021,0.01,0.13,0.04), c(15,10,79,426,0.7,0.15,0.12,0.07,0.16,0.02)))
+names(nuevas.obs)<-names(datos[1:10])
+predict(discriminante, nuevas.obs)$class
+```
+```{r}
+predict(discriminante, nuevas.obs)$posterior
+```
+
+Siendo el primer valor predicho de tipo benigno con probabilidad 0.99 y la segunda maligna con probabilidad 1. 
+
+Análisis cuadrático
+
+Para poder hacer el análisis discriminante lineal se debe cumplir que las matrices de varianzas por grupos sean iguales, Al igual que para la hipótesis de normalidad Fisher incumplió las propias hipótesis que planteaba. Si hacemos el test de igualdad de matrices de varianzas vemos que se rechaza la hipótesis nula de igualdad de matrices de varianzas covarianzas.
+
+```{r}
+library("biotools")
+boxM(datos[,-11], datos$tipo)
+```
+
+De todas formas seguiremos haciendo el método. El análisis, por lo demás, es igual pero usando la función qda. 
+
+```{r}
+cuadratico <- qda(tipo ~ radius +texture +perimeter +area+smoothness+compactness+concavity+concavepoints+symmetry+fractal, datos) 
+cuadratico
+```
+
+Si vemos los gráficos parciales vemos la gran diferencia entre un método y otro ya que podemos ver como las regiones no son lineales: 
+
+```{r}
+partimat(tipo ~radius +texture +perimeter +area+smoothness, data=datos, method="qda")
+```
+
+
+### Ejercicio 2
+
+El fichero de datos (discriminante.txt) contiene para 37 individuos los datos correspondientes a 13 variables denominadas X1, X2, . . . , X13 y una última variable que clasifica a las observaciones en tres grupos. 
+Realizar un análisis discriminante completo.
+
+
+En primer lugar : 
+
+```{r}
+datos<-read.table("discriminante.txt", head=T)
+```
+
+Como siempre debemos realizar una pequeña visualización de los datos: 
+
+```{r}
+str(datos)
+summary(datos)
+datos$discriminante<-as.factor(datos$discriminante)
+str(datos)
+```
+
+Podemos observar como tenemos 13 variables numéricas y la última variable de factor con 3 niveles: 1,2 y 3. 
+
+```{r}
+library(car)
+library(carData)
+scatterplotMatrix(datos[1:13])
+```
+
+```{r}
+pairs.panels(datos[1:13], gap=0, bg=c("red", "blue", "green")[datos$discriminante], pch=21)
+```
+
+Podemos ver como claramente hay diferentes agrupaciones de las variables dependiendo del tipo. 
+Por lo tanto vamos a buscar las funciones que puedan clasificar a cada individuo en diferentes grupos. 
+
+Si analizamos si siguen una distribución normal, tendremos: 
+
+```{r}
+library(pastecs)
+stat.desc(datos[, -14], basic=FALSE, norm=TRUE)
+```
+
+Este ejemplo no se cumple la normalidad al igual que el ejemplo iris Fisher. 
+
+A pesar de ello, al igual que hizo Fisher seguiremos con el ejercicio. 
+
+Para el Análisis Discriminante eso se usa la función lda: 
+
+```{r}
+discriminante<-lda(discriminante~., data=datos)
+discriminante
+```
+
+En primer lugar vemos como las probabilidades de pertenencia a cada grupo son al grupo 1 32.43% al grupo 2 37.83 mientras que al grupo 3 29.72%. 
+
+En segundo lugar vemos las medias por grupos. Podemos ver como aparentemente son muy diferentes por grupos, por ejemplo la variable 12 para el grupo 1 es 216.25 mientras que para el grupo 3 es 333.18. 
+
+Se puede contrastar que las medias son diferentes con un MANOVA. 
+
+```{r}
+anova<-manova(cbind(datos$X1, datos$X2, datos$X3, datos$X4, datos$X5, datos$X6, datos$X7, datos$X8, datos$X9, datos$X10, datos$X11, datos$X12,datos$X13) ~ datos$discriminante, datos=datos)
+```
+```{r}
+summary(anova)
+```
+
+Finalmente tenemos los coeficientes de las funciones discriminantes, como tenemos 3 grupos habrá 2 funciones discriminante. 
+
+$$
+\text{LD1} = -0.4748 \cdot X_1 - 2.3163 \cdot X_2 - 0.0566 \cdot X_3 + 0.9386 \cdot X_4 + 3.8620 \cdot X_5 - 1.3961 \cdot X_6 - 0.0869 \cdot X_7 - 0.4417 \cdot X_8 - 0.0895 \cdot X_9 + 0.1596 \cdot X_{10} + 3.3174 \cdot X_{11} - 0.0011 \cdot X_{12} + 0.1527 \cdot X_{13}
+$$
+
+$$
+\text{LD2} = 2.7884 \cdot X_1 - 0.2894 \cdot X_2 - 0.2021 \cdot X_3 - 0.8945 \cdot X_4 - 2.0567 \cdot X_5 - 0.9302 \cdot X_6 + 0.8539 \cdot X_7 - 0.4332 \cdot X_8 + 0.2666 \cdot X_9 - 0.0495 \cdot X_{10} - 0.4625 \cdot X_{11} + 0.0040 \cdot X_{12} + 0.2936 \cdot X_{13}
+$$
+
+Finalmente tenemos lo que se explica (clasifica, discrimina) la función discriminante que la función 1 es 88.46% y la funcion 2 es 11.54%. Por lo que vemos que la primera funcion es mucho mas importante. 
