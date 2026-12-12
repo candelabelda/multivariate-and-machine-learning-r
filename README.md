@@ -10,7 +10,7 @@ Cada proyecto incluye tanto el código fuente reproducible (`.Rmd`) como el info
 
 ### 1. [Reducción de Dimensionalidad](./reduccion%20dimensionalidad)
 Técnicas lineales y no lineales para la extracción de características, visualización de datos de alta dimensión y análisis de relaciones entre conjuntos de variables:
-* **[Análisis de Componentes Principales (ACP / PCA)](./reduccion%20dimensionalidad/analisis-comp-princip.md):** Extracción de componentes, selección mediante criterio de Kaiser y *scree plot*, e interpretación de cargas factoriales.
+* **[Análisis de Componentes Principales (ACP / PCA)](./reduccion%20dimensionalidad/pca.md):** Extracción de componentes, selección mediante criterio de Kaiser y *scree plot*, e interpretación de cargas factoriales.
 * **[Análisis Factorial Exploratorio (AFE)](./reduccion%20dimensionalidad/analisis-factorial.md):** Contrastes de adecuación muestral (KMO y esfericidad de Bartlett), normalidad multivariante (test de Mardia), métodos de extracción y rotaciones ortogonales/oblicuas.
 * **[Análisis de Correspondencias Simples](./reduccion%20dimensionalidad/analisis-correspondencias.md):** Implementación matricial desde cero mediante descomposición en valores singulares (`svd`) y validación cruzada con el paquete `ca`.
 * **[Análisis de Correlaciones Canónicas (CCA)](./reduccion%20dimensionalidad/analisis-correlaciones-canonicas.md):** Cálculo algebraico de autovalores y correlaciones canónicas entre bloques de variables, contrastado con `cancor()` y el paquete `yacca`.
